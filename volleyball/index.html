@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>排球轮次站位互动讲解</title>
+<style>
+  :root{
+    --ink:#16202e; --muted:#5c6a7a; --bg:#edf0f4; --panel:#ffffff;
+    --line:#d3dbe4; --accent:#0f4c81; --accent-d:#0b3a63;
+    --amber:#d97706; --teal:#0f766e; --danger:#b91c1c;
+    --shadow:0 8px 24px rgba(15,30,48,.16);
+    --bottom-padding:0px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --ink:#e6edf5; --muted:#9fb0c3; --bg:#10161d; --panel:#1a232e;
+      --line:#334252; --accent:#3b82c4; --accent-d:#2f6da3;
+      --shadow:0 8px 24px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{min-height:48px; font-family:inherit; cursor:pointer;}
+  input,select{font-family:inherit;}
+  .wrap{max-width:1240px; margin:0 auto; padding:14px 14px 30px;}
+  h1{font-size:clamp(21px,3vw,29px); margin:4px 0 2px; letter-spacing:.5px; font-weight:800;}
+  .sub{color:var(--muted); font-size:14.5px; margin:0 0 12px; line-height:1.6;}
+  /* 模式切换：专业分段控件 */
+  .modes{display:flex; flex-wrap:wrap; gap:0; margin:10px 0 14px; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; width:fit-content; max-width:100%; background:var(--panel);}
+  .mode-btn{
+    border:none; border-right:1.5px solid var(--line); background:transparent; color:var(--ink);
+    padding:10px 26px; font-size:16.5px; font-weight:700; min-height:50px;
+  }
+  .mode-btn:last-child{border-right:none;}
+  .mode-btn.on{background:var(--accent); color:#fff;}
+  /* 主布局 */
+  .layout{display:flex; gap:16px; align-items:flex-start;}
+  .court-col{flex:1 1 auto; min-width:0;}
+  .side{flex:0 0 368px; width:368px; display:flex; flex-direction:column; gap:12px;}
+  @media (max-width:900px){
+    .layout{flex-direction:column;}
+    .side{flex:none; width:100%;}
+    .mode-btn{padding:10px 18px; flex:1;}
+  }
+  /* 球场：深色战术板底 */
+  .court-frame{
+    background:#22303e; border-radius:12px; padding:10px 10px 6px;
+    box-shadow:var(--shadow); border:1px solid #31465a;
+  }
+  .court{
+    position:relative; width:100%; aspect-ratio: 10 / 8.4;
+    border-radius:8px; overflow:hidden; touch-action:none;
+    background:#20313f; user-select:none;
+  }
+  .court svg.court-lines{position:absolute; inset:0; width:100%; height:100%;}
+  .court svg.fx{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5;}
+  .net{
+    position:absolute; left:4%; right:4%; top:9.5%; height:10.5%; z-index:4;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 2px, rgba(255,255,255,.06) 2px 13px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.5) 0 2px, rgba(255,255,255,.05) 2px 9px),
+      rgba(10,18,28,.35);
+    border-top:6px solid #f1f5f9; border-bottom:2px solid rgba(255,255,255,.55);
+    box-shadow:0 6px 8px rgba(0,0,0,.35);
+  }
+  .net-post{position:absolute; top:5%; width:7px; height:18%; background:#94a3b8; border-radius:3px; z-index:4;}
+  .net-label{position:absolute; top:1.6%; left:50%; transform:translateX(-50%); color:#cbd5e1; font-weight:700; font-size:12.5px; z-index:4; letter-spacing:4px;}
+  .opp-label{position:absolute; top:22.5%; left:50%; transform:translateX(-50%); color:rgba(226,238,248,.55); font-size:12px; font-weight:600; z-index:1; letter-spacing:2px;}
+  /* 固定号位标记（场地标记，不随人移动） */
+  .spot{
+    position:absolute; transform:translate(-50%,-50%); z-index:1;
+    width:40px; height:40px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.5);
+    background:rgba(8,20,32,.28);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:17px; font-weight:800;
+  }
+  .spot.front{border-color:rgba(251,191,133,.85);}
+  .zone-tag{
+    position:absolute; transform:translate(-50%,-50%); z-index:1; pointer-events:none;
+    background:rgba(10,22,36,.72); color:#dbeafe; border:1.5px dashed #7db3dd;
+    border-radius:6px; padding:3px 10px; font-size:12.5px; font-weight:700; white-space:nowrap;
+  }
+  /* 球员令牌（战术板磁贴）：身上只显示两字姓名 + 角色，无上方气泡 */
+  .player{
+    position:absolute; z-index:6; width:72px; height:80px; margin-left:-36px; margin-top:-80px;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    transition:left 1s cubic-bezier(.45,.05,.25,1), top 1s cubic-bezier(.45,.05,.25,1);
+    cursor:pointer; touch-action:none;
+  }
+  .player.noanim{transition:none !important;}
+  .player .shadow{
+    width:50px; height:11px; border-radius:50%; background:rgba(0,0,0,.4); filter:blur(2px); margin-top:3px; flex:none;
+  }
+  .player .tok{
+    position:relative; width:60px; height:60px; border-radius:50%; flex:none;
+    border:3px solid #fff; box-shadow:0 4px 10px rgba(0,0,0,.45);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#fff; line-height:1.1;
+  }
+  .player .tok .nm{font-size:19px; font-weight:900; letter-spacing:1px;}
+  .player .tok .rl{font-size:11px; font-weight:700; opacity:.92; margin-top:2px; letter-spacing:1px;}
+  .player .badge{
+    position:absolute; top:-7px; right:-9px; min-width:23px; height:23px; padding:0 5px;
+    border-radius:999px; background:#0b1520; color:#fff; border:2px solid #fff;
+    font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center;
+  }
+  .player.sel .tok{outline:4px solid #fbbf24; outline-offset:2px;}
+  .court.dragging .player{transition:none;}
+  /* 贴身编辑器：点中队员后出现在其身旁，只改姓名（两字）与角色 */
+  .token-editor{
+    position:absolute; z-index:20; width:236px; transform:translate(-50%,10px);
+    background:var(--panel); color:var(--ink); border:1.5px solid var(--line);
+    border-radius:10px; box-shadow:0 12px 30px rgba(0,0,0,.4); padding:10px 12px;
+  }
+  .token-editor.above{transform:translate(-50%,calc(-100% - 88px));}
+  .token-editor .te-title{font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px; letter-spacing:1px;}
+  .token-editor .te-row{display:flex; gap:8px;}
+  .token-editor label{flex:1; font-size:12.5px; font-weight:700; color:var(--muted);}
+  .token-editor input,.token-editor select{
+    width:100%; margin-top:3px; font-size:16px; padding:8px; min-height:44px;
+    border:1.5px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink);
+  }
+  .token-editor .te-btns{display:flex; gap:8px; margin-top:9px;}
+  .token-editor .te-btns button{flex:1; min-height:42px; border:none; border-radius:8px; font-size:15px; font-weight:800;}
+  .te-apply{background:var(--accent); color:#fff;}
+  .te-close{background:transparent; color:var(--muted); border:1.5px solid var(--line) !important;}
+  /* 状态条 */
+  .status-bar{
+    margin-top:10px; background:#22303e; border:1px solid #31465a; color:#dbe7f3;
+    border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; line-height:1.55;
+  }
+  .status-bar b{color:#fbbf24;}
+  /* 控制区与卡片 */
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; box-shadow:0 3px 10px rgba(15,30,48,.07);}
+  .card h2{font-size:18px; margin:0 0 8px; font-weight:800; letter-spacing:.5px;}
+  .card h3{font-size:15.5px; margin:14px 0 6px; font-weight:800;}
+  .card p{font-size:14.5px; line-height:1.65; margin:6px 0; color:var(--ink);}
+  .btnrow{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;}
+  .btn{
+    border:none; border-radius:8px; padding:10px 16px; font-size:15.5px; font-weight:700;
+    background:var(--accent); color:#fff;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn.amber{background:var(--amber);}
+  .btn.teal{background:var(--teal);}
+  .btn.ghost{background:transparent; color:var(--accent); border:1.5px solid var(--line);}
+  @media (prefers-color-scheme: dark){ .btn.ghost{color:#9ec7ee;} }
+  .btn.gray{background:transparent; color:var(--ink); border:1.5px solid var(--line);}
+  .btn.danger{background:var(--danger);}
+  .btn.on{background:#fbbf24; color:#451a03; border-color:#fbbf24;}
+  .hint{font-size:13px; color:var(--muted); line-height:1.6;}
+  .steps{margin:8px 0; padding-left:20px; font-size:14.5px; line-height:1.8;}
+  .traj-item{display:flex; align-items:center; gap:8px; background:transparent; border:1px solid var(--line); border-radius:8px; padding:7px 10px; margin-top:6px; font-size:14px; font-weight:600;}
+  .traj-item button{min-height:38px; margin-left:auto; border:1.5px solid var(--line); background:transparent; color:var(--danger); border-radius:7px; padding:4px 12px; font-weight:700; font-size:13.5px;}
+  .legend{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:var(--muted); margin-top:9px;}
+  .dot{display:inline-block; width:13px; height:13px; border-radius:50%; vertical-align:-2px; margin-right:4px; border:2px solid #fff; box-shadow:0 0 0 1px #94a3b8;}
+  .hidden{display:none !important;}
+  /* 战术分类分段 */
+  .cat-tabs{display:flex; border:1.5px solid var(--line); border-radius:8px; overflow:hidden; margin:8px 0 4px;}
+  .cat-tabs button{flex:1; border:none; border-right:1.5px solid var(--line); background:transparent; color:var(--ink); font-size:15px; font-weight:700; padding:9px 4px; min-height:48px;}
+  .cat-tabs button:last-child{border-right:none;}
+  .cat-tabs button.on{background:var(--teal); color:#fff;}
+  /* 预设列表 */
+  .preset-row{display:flex; gap:8px; align-items:stretch; margin-top:8px;}
+  .preset-main{
+    flex:1; text-align:left; border:1.5px solid var(--line); background:transparent; color:var(--ink);
+    border-radius:8px; padding:10px 14px; font-size:16px; font-weight:800; min-height:50px;
+  }
+  .preset-main.on{border-color:var(--teal); background:var(--teal); color:#fff;}
+  .preset-rename{
+    border:1.5px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:8px; padding:0 14px; font-size:14px; font-weight:700; min-height:50px; white-space:nowrap;
+  }
+  .preset-edit{display:flex; gap:8px; margin-top:8px;}
+  .preset-edit input{
+    flex:1; font-size:16px; padding:9px 10px; min-height:50px; min-width:0;
+    border:1.5px solid var(--teal); border-radius:8px; background:var(--panel); color:var(--ink);
+  }
+  .preset-edit button{border:none; border-radius:8px; padding:0 16px; font-size:15px; font-weight:800; min-height:50px;}
+  .pe-save{background:var(--teal); color:#fff;}
+  .pe-cancel{background:transparent; color:var(--muted); border:1.5px solid var(--line) !important;}
+  .note-box{
+    margin-top:10px; border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+    font-size:14.5px; line-height:1.7;
+  }
+  .note-box .note-title{font-weight:800; margin-bottom:2px;}
+  .serve-ball{position:absolute; z-index:7; width:38px; height:38px; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 3px 5px rgba(0,0,0,.45));}
+  .serve-ball svg{width:100%; height:100%; display:block;}
+  @media (max-width:700px){ .serve-ball{width:30px; height:30px;} }
+  @media (max-width:700px){
+    .player{width:60px; height:68px; margin-left:-30px; margin-top:-68px;}
+    .player .tok{width:50px; height:50px; border-width:2.5px;}
+    .player .tok .nm{font-size:16px;}
+    .player .tok .rl{font-size:10px;}
+    .player .badge{min-width:20px; height:20px; font-size:11.5px; top:-6px; right:-7px;}
+    .player .shadow{width:42px; height:9px;}
+    .spot{width:32px; height:32px; font-size:14px;}
+    .zone-tag{font-size:11px; padding:2px 7px;}
+    .token-editor{width:216px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>排球轮次站位 · 战术板</h1>
+  <p class="sub">使用说明：点令牌改姓名/角色；轮转讲解点按钮轮转；战术演练选分类与预设落位，可拖动令牌、点「存入预设」保存，在下方标记轨迹后播放。</p>
+
+  <div class="modes" id="modes">
+    <button class="mode-btn on" data-mode="rotate">轮转讲解</button>
+    <button class="mode-btn" data-mode="tactic">战术演练</button>
+  </div>
+
+  <div class="layout">
+    <div class="court-col">
+      <div class="court-frame">
+        <div class="court" id="court">
+          <svg class="court-lines" viewBox="0 0 1000 840" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="110,190 890,190 970,790 30,790" fill="#35618a"/>
+            <polygon points="110,190 890,190 970,790 30,790" fill="none" stroke="#ffffff" stroke-width="7"/>
+            <polygon points="150,60 850,60 890,190 110,190" fill="#274b63"/>
+            <polygon points="150,60 850,60 890,190 110,190" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.75"/>
+            <line x1="110" y1="190" x2="890" y2="190" stroke="#ffffff" stroke-width="9"/>
+            <line x1="83" y1="395" x2="917" y2="395" stroke="#ffffff" stroke-width="7" stroke-dasharray="26 14"/>
+            <line x1="30" y1="790" x2="970" y2="790" stroke="#fbbf24" stroke-width="4" opacity="0.85"/>
+          </svg>
+          <div class="net-post" style="left:5.5%"></div>
+          <div class="net-post" style="right:5.5%"></div>
+          <div class="net"></div>
+          <div id="spots"></div>
+          <svg class="fx" id="fx" viewBox="0 0 1000 840" preserveAspectRatio="none"></svg>
+          <div id="players"></div>
+          <div id="serveBall" class="serve-ball hidden" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="ballClip"><circle cx="50" cy="50" r="47"/></clipPath><radialGradient id="ballShade" cx="35%" cy="28%" r="82%"><stop offset="0%" stop-color="#ffffff" stop-opacity=".9"/><stop offset="42%" stop-color="#ffffff" stop-opacity="0"/><stop offset="100%" stop-color="#0f172a" stop-opacity=".24"/></radialGradient></defs><circle cx="50" cy="50" r="47" fill="#ffffff"/><g clip-path="url(#ballClip)"><g fill="#ffcc00"><path d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(120 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(240 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/></g><g fill="#005eb8"><path transform="rotate(60 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(180 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(300 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/></g><g fill="none" stroke="#ffffff" stroke-width="2.6"><path d="M50 50 C69 35 85 31 101 37"/><path d="M50 50 C75 57 85 60 101 60" transform="rotate(0 50 50)"/><path transform="rotate(60 50 50)" d="M50 50 C69 35 85 31 101 37"/><path transform="rotate(120 50 50)" d="M50 50 C69 35 85 31 101 37"/><path transform="rotate(180 50 50)" d="M50 50 C69 35 85 31 101 37"/><path transform="rotate(240 50 50)" d="M50 50 C69 35 85 31 101 37"/><path transform="rotate(300 50 50)" d="M50 50 C69 35 85 31 101 37"/></g><g fill="none" stroke="rgba(15,23,42,.28)" stroke-width="1"><path d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(60 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(120 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(180 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(240 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/><path transform="rotate(300 50 50)" d="M50 50 C69 35 85 31 101 37 C101 45 98 54 91 60 C75 57 61 55 50 50 Z"/></g></g><circle cx="50" cy="50" r="47" fill="url(#ballShade)" stroke="#334155" stroke-width="2.5"/></svg></div>
+          <div class="token-editor hidden" id="tokenEditor">
+            <div class="te-title">改姓名 / 角色</div>
+            <div class="te-row">
+              <label>姓名<input id="teName" maxlength="2" autocomplete="off"></label>
+              <label>角色<select id="teRole"></select></label>
+            </div>
+            <div class="te-btns">
+              <button class="te-apply" id="teApply">应用</button>
+              <button class="te-close" id="teClose">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="status-bar" id="statusBar"></div>
+    </div>
+
+    <div class="side">
+      <!-- 轮转讲解 -->
+      <div class="card" id="panel-rotate">
+        <h2>轮转讲解</h2>
+        <p class="hint">使用说明：点「轮转一次」换位，点「自动转完 6 轮」连续演示。</p>
+        <div class="btnrow">
+          <button class="btn" id="btnRotate">轮转一次</button>
+          <button class="btn amber" id="btnAuto">自动转完 6 轮</button>
+          <button class="btn ghost" id="btnResetRot">回到初始轮次</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn gray" id="btnHL">前后排高亮：关</button>
+          <button class="btn gray">当前：<span id="rotCount">第 1 轮</span></button>
+        </div>
+      </div>
+
+      <!-- 战术演练（融合：防守 / 发球跑位 / 接发球跑位 / 自定义轨迹） -->
+      <div class="card hidden" id="panel-tactic">
+        <h2>战术演练</h2>
+        <p class="hint">使用说明：选分类和预设落位；拖动令牌调整，点「存入预设」保存。</p>
+        <div class="cat-tabs" id="catTabs">
+          <button data-cat="defense" class="on">防守站位</button>
+          <button data-cat="serve">发球跑位</button>
+          <button data-cat="receive">接发球跑位</button>
+        </div>
+        <div id="presetList"></div>
+        <div class="btnrow">
+          <button class="btn teal" id="btnSaveToPreset">将当前站位存入所选预设</button>
+          <button class="btn ghost" id="btnTacticReset">复位标准站位</button>
+        </div>
+
+        <h3>自定义轨迹</h3>
+        <ol class="steps">
+          <li>点选一名队员，点「记下起点」；</li>
+          <li>将该队员拖到目标位置，点「记下终点」；</li>
+          <li>可为多名队员重复标记，最后点「播放跑动」统一回放。</li>
+        </ol>
+        <div class="btnrow">
+          <button class="btn teal" id="btnMarkStart">记下起点</button>
+          <button class="btn teal" id="btnMarkEnd">记下终点</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn amber" id="btnPlayTraj">播放跑动</button>
+          <button class="btn ghost" id="btnBackStart">回到起点</button>
+          <button class="btn danger" id="btnClearTraj">清除全部轨迹</button>
+        </div>
+        <div id="trajList"><p class="hint">尚无轨迹。</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ============ 基础数据 ============ */
+var SPOT_POS = { /* 固定号位坐标（百分比，场地标记不动） */
+  2:{x:76,y:37}, 3:{x:50,y:35}, 4:{x:24,y:37},
+  1:{x:76,y:80}, 6:{x:50,y:84}, 5:{x:24,y:80}
+};
+var FRONT = {2:1,3:1,4:1};
+var NEXT_SPOT = {2:1,1:6,6:5,5:4,4:3,3:2};
+var ROLE_INFO = {
+  "主攻":{color:"#2563eb"},
+  "二传":{color:"#ea580c"},
+  "副攻":{color:"#15803d"},
+  "接应":{color:"#7c3aed"},
+  "自由人":{color:"#ca8a04"}
+};
+/* 初始阵容（国际 5-1 首发顺序 S→OH1→MB→OPP→OH2→MB/L，S1 轮）：
+   1=二传、2=主一、3=副一、4=接应、5=主二、6=自由（替后排副攻）。
+   副一令牌代表在场副攻（前排），自由令牌代表后排副攻位（自由人）。
+   令牌显示两字姓名，姓名与角色在令牌旁的编辑器中统一修改。 */
+var players = [
+  {id:0, name:"主一", role:"主攻",   spot:2},
+  {id:1, name:"二传", role:"二传",   spot:1},
+  {id:2, name:"副一", role:"副攻",   spot:3},
+  {id:3, name:"主二", role:"主攻",   spot:5},
+  {id:4, name:"接应", role:"接应",   spot:4},
+  {id:5, name:"自由", role:"自由人", spot:6}
+];
+players.forEach(function(p){ p.x = SPOT_POS[p.spot].x; p.y = SPOT_POS[p.spot].y; });
+
+var court = document.getElementById('court');
+var playersEl = document.getElementById('players');
+var spotsEl = document.getElementById('spots');
+var fx = document.getElementById('fx');
+var editor = document.getElementById('tokenEditor');
+var mode = 'rotate';
+var selectedId = null;
+var highlightFB = false;
+var rotSteps = 0;
+var autoTimer = null;
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function setStatus(html){ document.getElementById('statusBar').innerHTML = html; }
+
+/* 固定号位标记 */
+Object.keys(SPOT_POS).forEach(function(k){
+  var d = document.createElement('div');
+  d.className = 'spot' + (FRONT[k] ? ' front' : '');
+  d.style.left = SPOT_POS[k].x + '%';
+  d.style.top = SPOT_POS[k].y + '%';
+  d.textContent = k;
+  spotsEl.appendChild(d);
+});
+
+/* 球员令牌 DOM：身上只有两字姓名 + 角色小字 + 号位角标，无上方气泡 */
+var els = {};
+players.forEach(function(p){
+  var el = document.createElement('div');
+  el.className = 'player'; el.dataset.id = p.id;
+  el.innerHTML = '<div class="tok"><span class="nm"></span><span class="rl"></span><span class="badge"></span></div><div class="shadow"></div>';
+  playersEl.appendChild(el);
+  els[p.id] = el;
+});
+
+function playerAtSpot(spot){
+  for (var i=0;i<players.length;i++) if (players[i].spot===spot) return players[i];
+  return null;
+}
+function render(){
+  players.forEach(function(p){
+    var el = els[p.id];
+    el.style.left = p.x + '%';
+    el.style.top = p.y + '%';
+    var tok = el.querySelector('.tok');
+    tok.style.background = ROLE_INFO[p.role].color;
+    el.querySelector('.nm').textContent = p.name.slice(0,2);
+    el.querySelector('.rl').textContent = p.role;
+    el.querySelector('.badge').textContent = p.spot;
+    el.classList.toggle('sel', p.id===selectedId);
+    if (highlightFB){
+      tok.style.boxShadow = FRONT[p.spot] ? '0 0 0 5px #fb923c, 0 4px 10px rgba(0,0,0,.45)' : '0 0 0 5px #38bdf8, 0 4px 10px rgba(0,0,0,.45)';
+    } else {
+      tok.style.boxShadow = '';
+    }
+  });
+  document.getElementById('rotCount').textContent = '第 ' + (rotSteps % 6 + 1) + ' 轮';
+  if (mode==='rotate'){
+    var srv = playerAtSpot(1);
+    if (srv) setStatus('第 ' + (rotSteps % 6 + 1) + ' 轮 · <b>' + escapeHtml(srv.name) + '</b> 在 1 号位发球');
+  }
+  updateServeBall();
+  if (selectedId!=null) placeEditor();
+}
+
+/* 发球人右侧排球标记：轮转讲解与发球跑位时显示，其余情况隐藏 */
+function updateServeBall(){
+  var ball = document.getElementById('serveBall');
+  if (!ball) return;
+  var show = (mode==='rotate') || (mode==='tactic' && curCat==='serve');
+  var srv = playerAtSpot(1);
+  if (!show || !srv){ ball.classList.add('hidden'); return; }
+  ball.style.left = Math.min(96, srv.x + 8.5) + '%';
+  ball.style.top = Math.max(6, srv.y - 5) + '%';
+  ball.classList.remove('hidden');
+}
+
+/* ============ 令牌贴身编辑（姓名两字 + 角色，合为一处） ============ */
+var teRole = document.getElementById('teRole');
+Object.keys(ROLE_INFO).forEach(function(r){
+  var o = document.createElement('option'); o.value = r; o.textContent = r; teRole.appendChild(o);
+});
+function placeEditor(){
+  if (selectedId==null){ editor.classList.add('hidden'); return; }
+  var p = players[selectedId];
+  var lx = Math.max(20, Math.min(80, p.x));
+  editor.style.left = lx + '%';
+  editor.style.top = p.y + '%';
+  editor.classList.toggle('above', p.y > 62);
+  editor.classList.remove('hidden');
+}
+function openEditor(id){
+  selectedId = id;
+  var p = players[id];
+  document.getElementById('teName').value = p.name.slice(0,2);
+  teRole.value = p.role;
+  render();
+}
+function closeEditor(){
+  selectedId = null;
+  editor.classList.add('hidden');
+  render();
+}
+document.getElementById('teApply').addEventListener('click', function(){
+  if (selectedId==null) return;
+  var p = players[selectedId];
+  var nm = document.getElementById('teName').value.trim().slice(0,2);
+  if (nm) p.name = nm;
+  p.role = teRole.value;
+  closeEditor();
+  if (mode==='tactic') setStatus('已更新：<b>' + escapeHtml(p.name) + '</b> · ' + p.role);
+});
+document.getElementById('teClose').addEventListener('click', closeEditor);
+editor.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+
+/* 点选 + 拖动（拖动仅在战术演练模式） */
+var drag = null;
+players.forEach(function(p){
+  var el = els[p.id];
+  el.addEventListener('pointerdown', function(e){
+    e.stopPropagation();
+    openEditor(p.id);
+    if (mode==='tactic'){
+      var r = court.getBoundingClientRect();
+      drag = { id:p.id, moved:false,
+        dx: e.clientX - (r.left + p.x/100*r.width),
+        dy: e.clientY - (r.top + p.y/100*r.height) };
+      el.setPointerCapture(e.pointerId);
+    }
+  });
+  el.addEventListener('pointermove', function(e){
+    if (!drag || drag.id!==p.id) return;
+    var r = court.getBoundingClientRect();
+    var x = (e.clientX - drag.dx - r.left) / r.width * 100;
+    var y = (e.clientY - drag.dy - r.top) / r.height * 100;
+    var nx = Math.max(4, Math.min(96, x));
+    var ny = Math.max(16, Math.min(97, y));
+    if (Math.abs(nx-p.x) + Math.abs(ny-p.y) > 0.4){
+      if (!drag.moved){ drag.moved = true; el.classList.add('noanim'); court.classList.add('dragging'); editor.classList.add('hidden'); }
+      p.x = nx; p.y = ny;
+      el.style.left = p.x + '%'; el.style.top = p.y + '%';
+      updateServeBall();
+    }
+  });
+  el.addEventListener('pointerup', function(){
+    if (drag && drag.id===p.id){
+      var wasDrag = drag.moved;
+      el.classList.remove('noanim'); court.classList.remove('dragging'); drag = null;
+      render();
+      if (!wasDrag) placeEditor();
+    }
+  });
+});
+court.addEventListener('pointerdown', function(e){
+  if (e.target === court || e.target.closest('.court-lines') || e.target.closest('.spot')) closeEditor();
+});
+
+/* ============ 轮转 ============ */
+function doRotate(){
+  players.forEach(function(p){
+    p.spot = NEXT_SPOT[p.spot];
+    p.x = SPOT_POS[p.spot].x; p.y = SPOT_POS[p.spot].y;
+  });
+  rotSteps++;
+  clearFx();
+  render();
+}
+function resetRotation(){
+  stopAuto();
+  var startSpot = {0:2, 1:1, 2:3, 3:5, 4:4, 5:6};
+  players.forEach(function(p){
+    p.spot = startSpot[p.id];
+    p.x = SPOT_POS[p.spot].x; p.y = SPOT_POS[p.spot].y;
+  });
+  rotSteps = 0; clearFx(); render();
+}
+function stopAuto(){
+  if (autoTimer){ clearInterval(autoTimer); autoTimer = null; document.getElementById('btnAuto').textContent = '自动转完 6 轮'; }
+}
+document.getElementById('btnRotate').addEventListener('click', function(){ stopAuto(); doRotate(); });
+document.getElementById('btnAuto').addEventListener('click', function(){
+  if (autoTimer){ stopAuto(); return; }
+  var left = 6;
+  document.getElementById('btnAuto').textContent = '暂停';
+  autoTimer = setInterval(function(){
+    doRotate(); left--;
+    if (left<=0) stopAuto();
+  }, 1400);
+});
+document.getElementById('btnResetRot').addEventListener('click', resetRotation);
+document.getElementById('btnHL').addEventListener('click', function(){
+  highlightFB = !highlightFB;
+  this.textContent = '前后排高亮：' + (highlightFB ? '开（橙=前排 / 蓝=后排）' : '关');
+  this.classList.toggle('on', highlightFB);
+  render();
+});
+
+/* ============ 模式切换 ============ */
+document.getElementById('modes').addEventListener('click', function(e){
+  var b = e.target.closest('[data-mode]'); if (!b) return;
+  setMode(b.dataset.mode);
+});
+function setMode(m){
+  mode = m; stopAuto(); closeEditorSilent();
+  document.querySelectorAll('.mode-btn').forEach(function(b){ b.classList.toggle('on', b.dataset.mode===m); });
+  document.getElementById('panel-rotate').classList.toggle('hidden', m!=='rotate');
+  document.getElementById('panel-tactic').classList.toggle('hidden', m!=='tactic');
+  if (m==='tactic'){
+    setStatus('战术演练：选预设落位，可拖动令牌。');
+  }
+  render();
+}
+function closeEditorSilent(){ selectedId = null; editor.classList.add('hidden'); }
+
+/* ============ 战术预设（防守 / 发球跑位 / 接发球跑位） ============
+   初始预设按国际主流 5-1 体系（男子成年队默认）：
+   · 接发球：3 人接发（双主攻 + 自由人），二传隐藏后插上至网前组织点 (+1.0, 0.8)；
+   · 发球跑位：发球后直接落 Base 基础防守位（FIVB 2025–2028 发球方击球瞬间可任意站位）；
+   · 防守：周边防守 Perimeter 为默认，另附一个轮转防守 Rotational 对照预设。
+   坐标原始数据为米制 (x, y)：x 沿球网 -4.5（左）~ +4.5（右），y 自球网 0 ~ 9（底线），
+   由 m2p() 按球场梯形透视换算为页面百分比坐标。 */
+/* 米制 → 页面百分比：球网线 y=22.62%，底线 y=94.05%；横向宽度随深度由 78% 展开至 94% */
+function m2p(mx, my){
+  return {
+    x: 50 + (mx / 4.5) * (39 + 0.8889 * my),
+    y: 22.619 + my * 7.9365
+  };
+}
+var SETTER_TARGET = m2p(1.0, 0.8); /* 二传组织点：2/3 号位之间、离网约 1 m，所有预设共用 */
+/* 六个轮次（按二传所在号位命名，轮转顺序 S1→S6→S5→S4→S3→S2）：
+   zones: 令牌 id → 号位；receive: 令牌 id → 接发落位 (x,y) 米；
+   base: 令牌 id → Base 功能位；server: 发球人令牌 id。
+   令牌 id：0=主一 1=二传 2=副一（在场副攻） 3=主二 4=接应 5=自由（后排副攻位） */
+var ROT = {
+  'S1':{ seq:0, server:1,
+    zones:{0:2, 1:1, 2:3, 3:5, 4:4, 5:6},
+    receive:{0:[3.0,5.5], 1:[3.9,6.3], 2:[0,0.6], 3:[-3.0,5.6], 4:[-3.2,0.6], 5:[0,6.2]},
+    base:{0:'LF', 2:'MF', 4:'RF', 5:'LB', 3:'MBk', 1:'RB'} },
+  'S6':{ seq:1, server:0,
+    zones:{0:1, 1:6, 2:2, 3:4, 4:3, 5:5},
+    receive:{0:[3.0,5.6], 1:[1.4,1.9], 2:[3.0,0.7], 3:[-3.2,5.4], 4:[1.2,0.8], 5:[-0.2,6.2]},
+    base:{3:'LF', 2:'MF', 4:'RF', 5:'LB', 0:'MBk', 1:'RB'} },
+  'S5':{ seq:2, server:5, /* 本轮由副攻本人发球（FIVB 自由人不能发球），发球令牌为后排副攻位，进场落 RB */
+    zones:{0:6, 1:5, 2:4, 3:3, 4:2, 5:1},
+    receive:{0:[0.2,6.2], 1:[-3.9,1.8], 2:[-3.8,0.8], 3:[-1.8,5.5], 4:[3.4,0.7], 5:[3.0,5.8]},
+    base:{3:'LF', 2:'MF', 4:'RF', 1:'LB', 0:'MBk', 5:'RB'} },
+  'S4':{ seq:3, server:4,
+    zones:{0:5, 1:4, 2:3, 3:2, 4:1, 5:6},
+    receive:{0:[-3.0,5.6], 1:[-3.6,0.7], 2:[-1.0,0.6], 3:[3.0,5.5], 4:[3.6,6.4], 5:[0,6.2]},
+    base:{3:'LF', 2:'MF', 1:'RF', 5:'LB', 0:'MBk', 4:'RB'} },
+  'S3':{ seq:4, server:3,
+    zones:{0:4, 1:3, 2:2, 3:1, 4:6, 5:5},
+    receive:{0:[-3.0,5.5], 1:[0.9,0.7], 2:[2.6,0.6], 3:[3.0,5.7], 4:[1.2,6.6], 5:[-0.5,6.1]},
+    base:{0:'LF', 2:'MF', 1:'RF', 5:'LB', 3:'MBk', 4:'RB'} },
+  'S2':{ seq:5, server:5, /* 同 S5：副攻发球轮次 */
+    zones:{0:3, 1:2, 2:4, 3:6, 4:5, 5:1},
+    receive:{0:[-2.6,5.4], 1:[2.8,0.8], 2:[-3.4,0.6], 3:[0,6.2], 4:[-4.0,2.0], 5:[3.1,5.7]},
+    base:{0:'LF', 2:'MF', 1:'RF', 4:'LB', 3:'MBk', 5:'RB'} }
+};
+/* Base 基础防守位（功能位，米）：左前/中前/右前贴网，后排左深、中深、右深 */
+var BASE_POS = { LF:[-3.0,0.5], MF:[0,0.5], RF:[3.0,0.5], LB:[-3.3,5.3], MBk:[0,7.6], RB:[3.3,5.3] };
+var SERVE_SPOT = [3.0, 9.8]; /* 发球点：底线外、与 1 号位通道对齐 */
+var PRESETS = [
+  /* 防守站位（周边防守 Perimeter）：bySpot 为各号位队员落位 (x,y) 米，与轮次解耦 */
+  { id:'d1', cat:'defense', name:'对方4号位进攻 · 周边防守', saved:null,
+    bySpot:{ 2:[3.15,0.3], 3:[2.0,0.3], 4:[-2.7,3.4], 1:[3.2,5.9], 6:[0.5,7.9], 5:[-3.15,5.9] } },
+  { id:'d2', cat:'defense', name:'对方2号位进攻 · 周边防守', saved:null,
+    bySpot:{ 4:[-3.15,0.3], 3:[-2.0,0.3], 2:[2.7,3.4], 5:[-3.2,5.9], 6:[-0.5,7.9], 1:[3.15,5.9] } },
+  { id:'d3', cat:'defense', name:'对方3号位快攻 · 周边防守', saved:null,
+    bySpot:{ 3:[0,0.3], 4:[-2.7,3.2], 2:[2.7,3.2], 5:[-3.4,5.8], 1:[3.4,5.8], 6:[0,7.8] } },
+  { id:'d4', cat:'defense', name:'对方后三进攻 · 周边防守', saved:null,
+    bySpot:{ 3:[0,0.3], 4:[-2.8,3.3], 2:[2.8,3.3], 5:[-3.3,6.2], 1:[3.3,6.2], 6:[0,7.6] } },
+  { id:'d5', cat:'defense', name:'对方4号位进攻 · 轮转防守', saved:null,
+    bySpot:{ 2:[3.15,0.3], 3:[2.0,0.3], 4:[-2.7,3.4], 1:[2.5,3.0], 6:[3.4,7.0], 5:[-1.0,7.5] } },
+  /* 发球跑位：6 轮，非发球人直接落 Base，发球人底线外发球后沿轨迹进场落位 */
+  { id:'s1', cat:'serve', name:'S1轮 · 二传发球', saved:null, rot:'S1' },
+  { id:'s2', cat:'serve', name:'S6轮 · 主一发球', saved:null, rot:'S6' },
+  { id:'s3', cat:'serve', name:'S5轮 · 副攻发球', saved:null, rot:'S5' },
+  { id:'s4', cat:'serve', name:'S4轮 · 接应发球', saved:null, rot:'S4' },
+  { id:'s5', cat:'serve', name:'S3轮 · 主二发球', saved:null, rot:'S3' },
+  { id:'s6', cat:'serve', name:'S2轮 · 副攻发球', saved:null, rot:'S2' },
+  /* 接发球跑位：6 轮，3 人接发 + 二传隐藏站位，附二传插上轨迹至组织点 */
+  { id:'r1', cat:'receive', name:'S1轮 · 二传在1号位', saved:null, rot:'S1' },
+  { id:'r2', cat:'receive', name:'S6轮 · 二传在6号位', saved:null, rot:'S6' },
+  { id:'r3', cat:'receive', name:'S5轮 · 二传在5号位', saved:null, rot:'S5' },
+  { id:'r4', cat:'receive', name:'S4轮 · 二传在4号位', saved:null, rot:'S4' },
+  { id:'r5', cat:'receive', name:'S3轮 · 二传在3号位', saved:null, rot:'S3' },
+  { id:'r6', cat:'receive', name:'S2轮 · 二传在2号位', saved:null, rot:'S2' }
+];
+var CAT_LABEL = { defense:'防守站位', serve:'发球跑位', receive:'接发球跑位' };
+var curCat = 'defense';
+var selectedPresetId = null;
+var renamingId = null;
+
+document.getElementById('catTabs').addEventListener('click', function(e){
+  var b = e.target.closest('[data-cat]'); if (!b) return;
+  curCat = b.dataset.cat; renamingId = null;
+  document.querySelectorAll('#catTabs button').forEach(function(x){ x.classList.toggle('on', x.dataset.cat===curCat); });
+  renderPresets(); render();
+});
+function renderPresets(){
+  var box = document.getElementById('presetList');
+  box.innerHTML = '';
+  PRESETS.filter(function(pr){ return pr.cat===curCat; }).forEach(function(pr){
+    if (renamingId===pr.id){
+      var row = document.createElement('div'); row.className = 'preset-edit';
+      var inp = document.createElement('input');
+      inp.value = pr.name; inp.maxLength = 14; inp.setAttribute('aria-label','预设名称');
+      var save = document.createElement('button'); save.className='pe-save'; save.textContent = '保存';
+      var cancel = document.createElement('button'); cancel.className='pe-cancel'; cancel.textContent = '取消';
+      save.addEventListener('click', function(){
+        var v = inp.value.trim(); if (v) pr.name = v;
+        renamingId = null; renderPresets();
+      });
+      cancel.addEventListener('click', function(){ renamingId = null; renderPresets(); });
+      inp.addEventListener('keydown', function(ev){ if (ev.key==='Enter') save.click(); });
+      row.appendChild(inp); row.appendChild(save); row.appendChild(cancel);
+      box.appendChild(row);
+      setTimeout(function(){ inp.focus(); inp.select(); }, 30);
+    } else {
+      var row2 = document.createElement('div'); row2.className = 'preset-row';
+      var main = document.createElement('button');
+      main.className = 'preset-main' + (pr.id===selectedPresetId ? ' on' : '');
+      main.textContent = pr.name;
+      main.addEventListener('click', function(){ applyPreset(pr); });
+      var ren = document.createElement('button');
+      ren.className = 'preset-rename'; ren.textContent = '改名';
+      ren.addEventListener('click', function(){ renamingId = pr.id; renderPresets(); });
+      row2.appendChild(main); row2.appendChild(ren);
+      box.appendChild(row2);
+    }
+  });
+}
+function applyPreset(pr){
+  selectedPresetId = pr.id; renamingId = null;
+  trajectories = {};
+  if (pr.saved){
+    players.forEach(function(p){
+      var tt = pr.saved[p.id];
+      if (tt){ p.x = tt.x; p.y = tt.y; }
+    });
+    clearFx();
+  } else if (pr.cat==='receive'){
+    applyReceiveRound(pr.rot);
+  } else if (pr.cat==='serve'){
+    applyServeRound(pr.rot);
+  } else {
+    players.forEach(function(p){
+      var tt = pr.bySpot[p.spot];
+      if (tt){ var c = m2p(tt[0], tt[1]); p.x = c.x; p.y = c.y; }
+    });
+    clearFx();
+  }
+  renderPresets(); refreshTrajList(); render();
+  setStatus('已应用：<b>' + escapeHtml(pr.name) + '</b>（' + CAT_LABEL[pr.cat] + '）');
+}
+function applyServeRound(rotKey){
+  var R = ROT[rotKey]; if (!R) return;
+  var sp = m2p(SERVE_SPOT[0], SERVE_SPOT[1]);
+  sp.y = Math.min(97, sp.y);
+  players.forEach(function(p){
+    p.spot = R.zones[p.id];
+    var bm = BASE_POS[R.base[p.id]];
+    var c = m2p(bm[0], bm[1]);
+    if (p.id===R.server){
+      p.x = sp.x; p.y = sp.y;
+      /* 发球人进场轨迹：底线外发球点 → 自己的 Base 位，点「播放跑动」回放 */
+      trajectories[p.id] = { sx:sp.x, sy:sp.y, ex:c.x, ey:c.y };
+    } else {
+      p.x = c.x; p.y = c.y;
+    }
+  });
+  rotSteps = R.seq;
+  drawTrajLines();
+}
+function applyReceiveRound(rotKey){
+  var R = ROT[rotKey]; if (!R) return;
+  var setter = null;
+  players.forEach(function(p){
+    p.spot = R.zones[p.id];
+    var rm = R.receive[p.id];
+    var c = m2p(rm[0], rm[1]);
+    p.x = c.x; p.y = c.y;
+    if (p.id===1) setter = p;
+  });
+  rotSteps = R.seq;
+  if (setter){
+    /* 二传插上轨迹：合法隐藏站位 → 网前组织点；已基本到位（S3 轮）时不生成 */
+    var dx = SETTER_TARGET.x - setter.x, dy = SETTER_TARGET.y - setter.y;
+    if (Math.sqrt(dx*dx + dy*dy) > 4){
+      trajectories[setter.id] = { sx:setter.x, sy:setter.y, ex:SETTER_TARGET.x, ey:SETTER_TARGET.y };
+    }
+  }
+  drawTrajLines();
+}
+document.getElementById('btnSaveToPreset').addEventListener('click', function(){
+  var pr = null;
+  PRESETS.forEach(function(x){ if (x.id===selectedPresetId) pr = x; });
+  if (!pr){ setStatus('先选一个预设，再存入。'); return; }
+  pr.saved = {};
+  players.forEach(function(p){ pr.saved[p.id] = {x:p.x, y:p.y}; });
+  setStatus('已存入：<b>' + escapeHtml(pr.name) + '</b>');
+});
+document.getElementById('btnTacticReset').addEventListener('click', function(){
+  trajectories = {}; clearFx(); refreshTrajList(); resetRotation();
+  setStatus('已复位。');
+});
+/* ============ 自定义轨迹 ============ */
+var trajectories = {}; /* id -> {sx,sy,ex,ey} */
+function drawTrajLines(){
+  var s = '';
+  Object.keys(trajectories).forEach(function(id){
+    var t = trajectories[id]; if (t.ex==null) return;
+    var x1=t.sx*10, y1=t.sy*8.4, x2=t.ex*10, y2=t.ey*8.4;
+    s += '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#dc2626" stroke-width="7" stroke-dasharray="18 10" marker-end="url(#arr)"/>' +
+         '<circle cx="'+x1+'" cy="'+y1+'" r="13" fill="#15803d" stroke="#fff" stroke-width="4"/>';
+  });
+  fx.innerHTML = '<defs><marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#dc2626"/></marker></defs>' + s;
+}
+function clearFx(){ fx.innerHTML=''; }
+function refreshTrajList(){
+  var box = document.getElementById('trajList');
+  var ids = Object.keys(trajectories);
+  if (!ids.length){ box.innerHTML = '<p class="hint">尚无轨迹。</p>'; return; }
+  box.innerHTML = '';
+  ids.forEach(function(id){
+    var p = players[id], t = trajectories[id];
+    var d = document.createElement('div'); d.className='traj-item';
+    d.innerHTML = '<span>' + escapeHtml(p.name) + '（' + p.role + '）：' + (t.ex==null ? '已记起点，待终点' : '起点 → 终点已就绪') + '</span>';
+    var del = document.createElement('button'); del.textContent = '删除';
+    del.addEventListener('click', function(){ delete trajectories[id]; drawTrajLines(); refreshTrajList(); });
+    d.appendChild(del); box.appendChild(d);
+  });
+}
+document.getElementById('btnMarkStart').addEventListener('click', function(){
+  if (selectedId==null){ setStatus('先点选一位队员。'); return; }
+  var p = players[selectedId];
+  trajectories[selectedId] = { sx:p.x, sy:p.y, ex:null, ey:null };
+  drawTrajLines(); refreshTrajList();
+});
+document.getElementById('btnMarkEnd').addEventListener('click', function(){
+  if (selectedId==null || !trajectories[selectedId]){ setStatus('先记下起点，再拖到终点。'); return; }
+  var p = players[selectedId];
+  trajectories[selectedId].ex = p.x; trajectories[selectedId].ey = p.y;
+  drawTrajLines(); refreshTrajList();
+});
+document.getElementById('btnBackStart').addEventListener('click', function(){
+  Object.keys(trajectories).forEach(function(id){
+    var t = trajectories[id]; players[id].x = t.sx; players[id].y = t.sy;
+  });
+  render();
+});
+document.getElementById('btnPlayTraj').addEventListener('click', function(){
+  var ids = Object.keys(trajectories);
+  if (!ids.length){ setStatus('尚无轨迹：先标记起点与终点，或选接发球/发球预设。'); return; }
+  ids.forEach(function(id){
+    var t = trajectories[id]; players[id].x = t.sx; players[id].y = t.sy;
+    els[id].classList.add('noanim');
+  });
+  render();
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    ids.forEach(function(id){
+      var t = trajectories[id]; if (t.ex==null) return;
+      els[id].classList.remove('noanim');
+      players[id].x = t.ex; players[id].y = t.ey;
+    });
+    render();
+  });});
+});
+document.getElementById('btnClearTraj').addEventListener('click', function(){
+  trajectories = {}; clearFx(); refreshTrajList();
+});
+
+/* 初始 */
+renderPresets();
+render();
+})();
+</script>
+</body>
+</html>
