@@ -30,9 +30,9 @@
   }
   button{min-height:48px; font-family:inherit; cursor:pointer;}
   input,select{font-family:inherit;}
-  .wrap{max-width:1240px; margin:0 auto; padding:14px 14px 30px;}
-  h1{font-size:clamp(21px,3vw,29px); margin:4px 0 2px; letter-spacing:.5px; font-weight:800;}
-  .sub{color:var(--muted); font-size:14.5px; margin:0 0 12px; line-height:1.6;}
+  .wrap{max-width:1280px; margin:0 auto; padding:14px clamp(10px,2.5vw,20px) 30px; width:100%;}
+  h1{font-size:clamp(20px,4.5vw,29px); margin:4px 0 2px; letter-spacing:.5px; font-weight:800; line-height:1.25;}
+  .sub{color:var(--muted); font-size:clamp(13.5px,2.6vw,14.5px); margin:0 0 12px; line-height:1.6;}
   /* 模式切换：专业分段控件 */
   .modes{display:flex; flex-wrap:wrap; gap:0; margin:10px 0 14px; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; width:fit-content; max-width:100%; background:var(--panel);}
   .mode-btn{
@@ -41,14 +41,25 @@
   }
   .mode-btn:last-child{border-right:none;}
   .mode-btn.on{background:var(--accent); color:#fff;}
-  /* 主布局 */
+  /* 主布局：宽屏左右两栏，窄屏（含手机横屏 / 平板竖屏）自动上下单栏，球场占满整宽 */
   .layout{display:flex; gap:16px; align-items:flex-start;}
-  .court-col{flex:1 1 auto; min-width:0;}
-  .side{flex:0 0 368px; width:368px; display:flex; flex-direction:column; gap:12px;}
-  @media (max-width:900px){
-    .layout{flex-direction:column;}
+  .court-col{flex:1 1 auto; min-width:0; width:100%;}
+  .side{flex:0 0 368px; width:368px; display:flex; flex-direction:column; gap:12px; min-width:0;}
+  /* 断点提到 1100px：手机横屏（约 850–950px）不再硬挤两栏 */
+  @media (max-width:1100px){
+    .layout{flex-direction:column; gap:12px;}
+    .court-col{flex:none; width:100%;}
     .side{flex:none; width:100%;}
-    .mode-btn{padding:10px 18px; flex:1;}
+    .modes{width:100%;}
+    .mode-btn{padding:10px 12px; flex:1 1 0; font-size:16px;}
+    /* 单栏时控制区按钮平分整行，更好点按 */
+    .side .btnrow .btn{flex:1 1 132px;}
+    .side .btnrow .btn.gray{flex:1 1 132px;}
+  }
+  @media (max-width:520px){
+    .wrap{padding-top:10px; padding-bottom:22px;}
+    .modes{margin:8px 0 10px;}
+    .mode-btn{min-height:48px; font-size:15.5px;}
   }
   /* 球场：深色战术板底 */
   .court-frame{
@@ -59,6 +70,14 @@
     position:relative; width:100%; aspect-ratio: 10 / 8.4;
     border-radius:8px; overflow:hidden; touch-action:none;
     background:#20313f; user-select:none;
+    /* 容器查询单位 cqw：令牌 / 号位 / 排球都按球场实际宽度等比缩放，任何屏幕都不挤 */
+    container-type:inline-size;
+    container-name:court;
+    margin:0 auto;
+  }
+  /* 竖屏手机：球场别太矮，保持可看清的高度感（仍按原比例，不变形） */
+  @media (max-width:520px){
+    .court-frame{padding:7px 7px 4px; border-radius:10px;}
   }
   .court svg.court-lines{position:absolute; inset:0; width:100%; height:100%;}
   .court svg.fx{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5;}
@@ -72,56 +91,66 @@
     box-shadow:0 6px 8px rgba(0,0,0,.35);
   }
   .net-post{position:absolute; top:5%; width:7px; height:18%; background:#94a3b8; border-radius:3px; z-index:4;}
-  .net-label{position:absolute; top:1.6%; left:50%; transform:translateX(-50%); color:#cbd5e1; font-weight:700; font-size:12.5px; z-index:4; letter-spacing:4px;}
-  .opp-label{position:absolute; top:22.5%; left:50%; transform:translateX(-50%); color:rgba(226,238,248,.55); font-size:12px; font-weight:600; z-index:1; letter-spacing:2px;}
-  /* 固定号位标记（场地标记，不随人移动） */
+  .net-label{position:absolute; top:1.6%; left:50%; transform:translateX(-50%); color:#cbd5e1; font-weight:700; font-size:clamp(11px,1.6cqw,13px); z-index:4; letter-spacing:4px;}
+  .opp-label{position:absolute; top:22.5%; left:50%; transform:translateX(-50%); color:rgba(226,238,248,.55); font-size:clamp(11px,1.5cqw,12.5px); font-weight:600; z-index:1; letter-spacing:2px;}
+  /* 固定号位标记（场地标记，不随人移动）——尺寸随球场宽度缩放，下限保证手机上看得清 */
   .spot{
     position:absolute; transform:translate(-50%,-50%); z-index:1;
-    width:40px; height:40px; border-radius:50%;
+    width:40px; height:40px;
+    width:clamp(30px,5cqw,44px); height:clamp(30px,5cqw,44px); border-radius:50%;
     border:2px solid rgba(255,255,255,.5);
     background:rgba(8,20,32,.28);
     display:flex; align-items:center; justify-content:center;
-    color:#fff; font-size:17px; font-weight:800;
+    color:#fff; font-size:17px; font-size:clamp(13px,2.1cqw,18px); font-weight:800;
   }
   .spot.front{border-color:rgba(251,191,133,.85);}
   .zone-tag{
     position:absolute; transform:translate(-50%,-50%); z-index:1; pointer-events:none;
     background:rgba(10,22,36,.72); color:#dbeafe; border:1.5px dashed #7db3dd;
-    border-radius:6px; padding:3px 10px; font-size:12.5px; font-weight:700; white-space:nowrap;
+    border-radius:6px; padding:3px 10px; font-size:12.5px; font-size:clamp(11px,1.6cqw,13px); font-weight:700; white-space:nowrap;
   }
-  /* 球员令牌（战术板磁贴）：身上只显示两字姓名 + 角色，无上方气泡 */
+  /* 球员令牌（战术板磁贴）：尺寸用 cqw 随球场宽度等比缩放 + clamp 下限/上限，
+     手机上不会缩成看不清、也不会在窄球场里互相挤压；宽屏上也不会过大 */
   .player{
-    position:absolute; z-index:6; width:72px; height:80px; margin-left:-36px; margin-top:-80px;
+    position:absolute; z-index:6;
+    width:72px; height:80px; margin-left:-36px; margin-top:-80px;
+    width:clamp(56px,9cqw,78px); height:clamp(64px,10.2cqw,86px);
+    margin-left:calc(clamp(56px,9cqw,78px) / -2);
+    margin-top:calc(clamp(64px,10.2cqw,86px) * -1);
     display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
     transition:left 1s cubic-bezier(.45,.05,.25,1), top 1s cubic-bezier(.45,.05,.25,1);
     cursor:pointer; touch-action:none;
   }
   .player.noanim{transition:none !important;}
   .player .shadow{
-    width:50px; height:11px; border-radius:50%; background:rgba(0,0,0,.4); filter:blur(2px); margin-top:3px; flex:none;
+    width:50px; height:11px;
+    width:clamp(40px,6.3cqw,56px); height:clamp(9px,1.4cqw,12px);
+    border-radius:50%; background:rgba(0,0,0,.4); filter:blur(2px); margin-top:3px; flex:none;
   }
   .player .tok{
-    position:relative; width:60px; height:60px; border-radius:50%; flex:none;
-    border:3px solid #fff; box-shadow:0 4px 10px rgba(0,0,0,.45);
+    position:relative; width:60px; height:60px;
+    width:clamp(48px,7.6cqw,66px); height:clamp(48px,7.6cqw,66px); border-radius:50%; flex:none;
+    border:3px solid #fff; border-width:clamp(2.5px,.4cqw,3.5px); box-shadow:0 4px 10px rgba(0,0,0,.45);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     color:#fff; line-height:1.1;
   }
-  .player .tok .nm{font-size:19px; font-weight:900; letter-spacing:1px;}
-  .player .tok .rl{font-size:11px; font-weight:700; opacity:.92; margin-top:2px; letter-spacing:1px;}
+  .player .tok .nm{font-size:19px; font-size:clamp(15px,2.4cqw,20px); font-weight:900; letter-spacing:1px;}
+  .player .tok .rl{font-size:11px; font-size:clamp(9.5px,1.35cqw,12px); font-weight:700; opacity:.92; margin-top:2px; letter-spacing:1px;}
   .player .badge{
     position:absolute; top:-7px; right:-9px; min-width:23px; height:23px; padding:0 5px;
+    min-width:clamp(20px,2.9cqw,25px); height:clamp(20px,2.9cqw,25px);
     border-radius:999px; background:#0b1520; color:#fff; border:2px solid #fff;
-    font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-size:clamp(11px,1.6cqw,14px); font-weight:800; display:flex; align-items:center; justify-content:center;
   }
   .player.sel .tok{outline:4px solid #fbbf24; outline-offset:2px;}
   .court.dragging .player{transition:none;}
   /* 贴身编辑器：点中队员后出现在其身旁，只改姓名（两字）与角色 */
   .token-editor{
-    position:absolute; z-index:20; width:236px; transform:translate(-50%,10px);
+    position:absolute; z-index:20; width:236px; width:min(236px,84cqw); transform:translate(-50%,10px);
     background:var(--panel); color:var(--ink); border:1.5px solid var(--line);
     border-radius:10px; box-shadow:0 12px 30px rgba(0,0,0,.4); padding:10px 12px;
   }
-  .token-editor.above{transform:translate(-50%,calc(-100% - 88px));}
+  .token-editor.above{transform:translate(-50%,calc(-100% - clamp(64px,10.2cqw,86px) - 6px));}
   .token-editor .te-title{font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px; letter-spacing:1px;}
   .token-editor .te-row{display:flex; gap:8px;}
   .token-editor label{flex:1; font-size:12.5px; font-weight:700; color:var(--muted);}
@@ -193,19 +222,18 @@
     font-size:14.5px; line-height:1.7;
   }
   .note-box .note-title{font-weight:800; margin-bottom:2px;}
-  .serve-ball{position:absolute; z-index:7; width:38px; height:38px; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 3px 5px rgba(0,0,0,.45));}
+  .serve-ball{position:absolute; z-index:7; width:38px; height:38px; width:clamp(30px,4.8cqw,44px); height:clamp(30px,4.8cqw,44px); transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 3px 5px rgba(0,0,0,.45));}
   .serve-ball svg{width:100%; height:100%; display:block;}
-  @media (max-width:700px){ .serve-ball{width:30px; height:30px;} }
-  @media (max-width:700px){
-    .player{width:60px; height:68px; margin-left:-30px; margin-top:-68px;}
-    .player .tok{width:50px; height:50px; border-width:2.5px;}
-    .player .tok .nm{font-size:16px;}
-    .player .tok .rl{font-size:10px;}
-    .player .badge{min-width:20px; height:20px; font-size:11.5px; top:-6px; right:-7px;}
-    .player .shadow{width:42px; height:9px;}
-    .spot{width:32px; height:32px; font-size:14px;}
-    .zone-tag{font-size:11px; padding:2px 7px;}
-    .token-editor{width:216px;}
+  /* 小屏控件微调：卡片内边距收紧，预设行可换行不溢出 */
+  @media (max-width:520px){
+    .card{padding:12px;}
+    .card h2{font-size:17px;}
+    .btn{padding:10px 12px; font-size:15px;}
+    .preset-row{flex-wrap:wrap;}
+    .preset-main{font-size:15px; padding:10px 12px;}
+    .cat-tabs button{font-size:14px; padding:9px 2px;}
+    .status-bar{font-size:14px; padding:9px 12px;}
+    .traj-item{flex-wrap:wrap;}
   }
 </style>
 </head>
@@ -422,11 +450,15 @@ Object.keys(ROLE_INFO).forEach(function(r){
 function placeEditor(){
   if (selectedId==null){ editor.classList.add('hidden'); return; }
   var p = players[selectedId];
-  var lx = Math.max(20, Math.min(80, p.x));
+  editor.classList.remove('hidden');
+  /* 按编辑框实际宽度占球场的比例夹紧左右位置，任何屏宽都不溢出球场 */
+  var cw = court.clientWidth || 1;
+  var halfPct = (editor.offsetWidth / cw) * 50 + 2;
+  halfPct = Math.max(16, Math.min(48, halfPct));
+  var lx = Math.max(halfPct, Math.min(100 - halfPct, p.x));
   editor.style.left = lx + '%';
   editor.style.top = p.y + '%';
   editor.classList.toggle('above', p.y > 62);
-  editor.classList.remove('hidden');
 }
 function openEditor(id){
   selectedId = id;
@@ -808,6 +840,16 @@ document.getElementById('btnPlayTraj').addEventListener('click', function(){
 });
 document.getElementById('btnClearTraj').addEventListener('click', function(){
   trajectories = {}; clearFx(); refreshTrajList();
+});
+
+/* 旋转 / 缩放窗口时重排编辑框位置，避免溢出 */
+var resizeT = null;
+window.addEventListener('resize', function(){
+  if (resizeT) clearTimeout(resizeT);
+  resizeT = setTimeout(function(){ if (selectedId!=null) placeEditor(); }, 80);
+});
+window.addEventListener('orientationchange', function(){
+  setTimeout(function(){ if (selectedId!=null) placeEditor(); }, 120);
 });
 
 /* 初始 */
